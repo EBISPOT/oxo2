@@ -227,7 +227,7 @@
     <h1>Using the OxO mapping service</h1>
     <p>Finding, reading, and trusting mappings between ontology terms.</p>
     <div class="stamp">
-      A guide to the OxO2 web interface &middot; last updated 2026-11-13.
+      A guide to the OxO2 web interface &middot; last updated 2026-12-03.
       If a control described here is missing from your instance, the instance is older than this document.
     </div>
   </div>
@@ -674,7 +674,11 @@
 </table>
 </div>
 
-<p>The eye icon at the end of a row opens the mapping detail page (§&nbsp;6).</p>
+<p>
+  The eye icon at the end of a row opens the mapping detail page (§&nbsp;6). The two-arrow
+  <strong>Compare terms in OLS</strong> button opens the subject and object together in one window
+  (§&nbsp;6, <em>Comparing terms</em>), without losing your current search, filters or page.
+</p>
 
 <h3>4.3 One row can be several mappings</h3>
 
@@ -893,6 +897,31 @@ download fails, an error appears above the table; use <strong>Download TSV</stro
   you opened the page cold.
 </p>
 
+
+<h3>Comparing terms</h3>
+
+<p>
+  Choose <strong>Compare terms in OLS</strong> beside the mapping summary or on a results row to
+  inspect both terms in a full-window comparison. The subject appears on the left and the object
+  on the right, each in its own OLS browser pane. On narrow screens the panes stack vertically.
+  Each pane shows the live OLS term page, including its definitions, annotations and hierarchy;
+  you can scroll and browse either pane independently. The original term identifiers and mapping
+  predicate remain above the panes, including any negation modifier.
+</p>
+
+<p>
+  Use <strong>Reset subject to original term</strong> or <strong>Reset object to original term</strong>
+  after browsing to return that pane to the mapped term. Each pane also has a link to open its term
+  in a separate OLS tab if you need more space or the embedded page does not load.
+  <strong>Close comparison</strong> returns to the same mapping or results, with your search intact.
+</p>
+
+<p>
+  OxO checks each exact identifier in OLS before opening a term page. A term absent from OLS keeps
+  its mapping label and identifier visible with a “not found” message; the other pane still works.
+  If the OLS lookup fails, use that pane’s <strong>Retry</strong> button. OLS shows its current content,
+  which may differ from the ontology version used to publish the mapping.
+</p>
 
 <h3>Supporting mappings</h3>
 
