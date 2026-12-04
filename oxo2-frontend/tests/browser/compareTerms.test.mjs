@@ -46,7 +46,8 @@ async function preparePage({record = mapping, objectStatus = 200, objectFound = 
         contentType: 'text/html', body: '<h1>OLS term details</h1><a href="/ols4/ontologies/mondo">Browse ontology</a>',
     }));
     // This integration has its own tests; keep external widget scripts out of these checks.
-    await page.route('**/*docbot*', route => route.abort());
+    await page.route('https://docbot-64c680.gitdocs.ebi.ac.uk/**', route => route.abort());
+    await page.route('https://www.ebi.ac.uk/docbot/**', route => route.abort());
     return {page, lookups, recover: () => { status = 200; }};
 }
 
