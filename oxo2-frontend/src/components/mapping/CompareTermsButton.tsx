@@ -1,5 +1,7 @@
-import { useId, useState } from 'react';
+import { useId, useState, type MouseEvent } from 'react';
 import Dialog from '@mui/material/Dialog';
+import IconButton from '@mui/material/IconButton';
+import Tooltip from '@mui/material/Tooltip';
 import { ArrowsRightLeftIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { Mapping } from '../../model/Mapping';
 import { useOlsTerm } from '../../util/useOlsTerm';
@@ -60,16 +62,25 @@ function OlsTermPane({ side, id, iri, label }: {
 export function CompareTermsButton({ mapping, compact = false }: { mapping: Mapping; compact?: boolean }) {
     const [open, setOpen] = useState(false);
     const titleId = useId();
+    const openComparison = (event: MouseEvent<HTMLButtonElement>) => {
+        event.stopPropagation();
+        setOpen(true);
+    };
     return (
         <>
-            <button type="button" title="Compare terms in OLS" aria-label="Compare terms in OLS"
-                className={compact
-                    ? 'inline-flex rounded-full p-1.5 text-gray-600 hover:bg-gray-100'
-                    : 'button-secondary inline-flex items-center gap-2 px-3 py-1'}
-                onClick={event => { event.stopPropagation(); setOpen(true); }}>
-                <ArrowsRightLeftIcon className="h-5 w-5" aria-hidden="true" />
-                {!compact && 'Compare terms in OLS'}
-            </button>
+            {compact ? (
+                <Tooltip title="Compare terms in OLS">
+                    <IconButton size="small" aria-label="Compare terms in OLS" onClick={openComparison}>
+                        <ArrowsRightLeftIcon className="h-5 w-5" aria-hidden="true" />
+                    </IconButton>
+                </Tooltip>
+            ) : (
+                <button type="button" className="button-primary inline-flex items-center gap-2 text-base font-bold px-4 py-1"
+                    onClick={openComparison}>
+                    <ArrowsRightLeftIcon className="h-5 w-5" aria-hidden="true" />
+                    Compare terms in OLS
+                </button>
+            )}
             {open && (
                 <Dialog fullScreen open onClose={() => setOpen(false)} aria-labelledby={titleId}>
                     <div className="flex h-full flex-col bg-gray-50">
