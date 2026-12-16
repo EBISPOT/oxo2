@@ -1,0 +1,39 @@
+name: OxO2 worktree tests
+
+on:
+  push:
+    branches: [ "dev" ]
+    paths:
+      - ".agents/skills/oxo2-worktree/**"
+      - ".claude/skills/oxo2-worktree/**"
+      - ".github/workflows/worktree-checks.yml"
+      - ".gitignore"
+      - "tests/test_oxo2_worktree.py"
+  pull_request:
+    branches: [ "dev" ]
+    paths:
+      - ".agents/skills/oxo2-worktree/**"
+      - ".claude/skills/oxo2-worktree/**"
+      - ".github/workflows/worktree-checks.yml"
+      - ".gitignore"
+      - "tests/test_oxo2_worktree.py"
+
+permissions:
+  contents: read
+
+jobs:
+  worktree:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - name: Exercise temporary repositories and shell activation
+        run: python -m unittest discover -s tests -p "test_oxo2_worktree.py" -v

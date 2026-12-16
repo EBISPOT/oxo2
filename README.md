@@ -96,6 +96,63 @@ and the point your browser to http://localhost:8080. The OxO2 backend will be ac
 1. Run: `helm uninstall oxo2 -n ontotools`.
 
 
+## Isolated development worktrees
+
+With an existing OxO2 clone, Git with `worktree list --porcelain -z` support and Python 3.10+
+on your path, you can create a feature branch with private data directories and service ports.
+No Python packages, build tools or services are needed for this step.
+
+Open the clone in Codex and invoke `$oxo2-worktree fix-download`, or use
+`/oxo2-worktree fix-download` in Claude Code. Both use the
+[repository skill](.agents/skills/oxo2-worktree/SKILL.md). If a personal skill has the same name,
+select the repository version explicitly or run the helper directly from the clone.
+
+On Linux, macOS or WSL, preview the setup, then create the worktree and activate it in Bash.
+
+```bash
+python3 .agents/skills/oxo2-worktree/scripts/create_worktree.py fix-download --dry-run
+python3 .agents/skills/oxo2-worktree/scripts/create_worktree.py fix-download
+cd ../worktrees/fix-download
+source .oxo2/activate.sh
+```
+
+On native Windows, use Git for Windows, Python and PowerShell.
+
+```powershell
+py -3 .agents/skills/oxo2-worktree/scripts/create_worktree.py fix-download
+Set-Location ..\worktrees\fix-download
+. .\.oxo2\activate.ps1
+```
+
+These examples start from the main clone. From other locations, use the printed checkout path.
+Activate the environment in each new shell. For the Bash and Nextflow dataload on Windows,
+create and use the checkout inside WSL with Linux Git and Python.
+
+| Argument | Behaviour |
+| --- | --- |
+| `NAME` (required) | New local branch and directory name. Use one portable filename without slashes. |
+| `--repo PATH` | Select an OxO2 clone or linked checkout. By default the helper looks in the current checkout or for a single clone directly below the working directory. |
+| `--workspace DIR` | Put `worktrees/NAME` and `worktree-state/NAME` here. Defaults to the parent of the main clone. |
+| `--path DIR` | Set an exact checkout location for a managed host. The state path still uses `NAME`. |
+| `--base REMOTE/BRANCH` | Fetch this branch instead of `origin/dev`, for example `upstream/dev` on a fork. |
+| `--offline` | Use the cached remote branch or a local one such as `--base dev`. Requires a locally available checkout and objects. |
+| `--direnv` | Create and authorise a local `.envrc` with the same exports. Automatic activation requires direnv and its shell hook. |
+| `--dry-run` | Preview local assignments without fetching, writing or reserving ports. |
+
+The helper uses the checkout's tracked `oxo-config-test.json` and preserves existing
+`.worktree-index` allocations. It chooses the lowest free positive index in this clone. For
+index 1 the frontend, backend, Solr and test Solr ports are 20100, 20110, 20183 and 20184.
+Each subsequent block adds 100. Provisioning checks local availability at creation time.
+Activation leaves `SOLR_SCRIPT`, `JAVA_OPTS` and `PATH` unchanged. Set these for your own tool
+installations as needed. Keep the generated data, config and port settings when following
+the local development instructions below.
+
+**Permissions.** Allow Git and Python to run, read registered checkouts and their index files,
+write the shared Git directory and both destination directories, and briefly bind loopback
+ports. A normal fetch needs read access to the configured remote. Only `--direnv` writes a
+direnv authorisation. PowerShell activation follows your local script policy. The helper
+does not install an agent profile, require administrator access or push changes.
+
 ## Running OxO2 locally from the commandline. 
 ### Prerequisites 
 Ensure the following software is installed and available on the user path.
@@ -153,8 +210,9 @@ and change to OxO2 source directory.
 
 To stop the local Solr, run `./stopSolr.sh` from the OxO2 root with the same environment used
 to start it. It stops only the configured port (`SOLR_PORT`, then the port in `SOLR_URL`,
-defaulting to `8983`) and leaves the index data in place. In a worktree, load its `.envrc`
-with direnv or source `oxo2-env.sh` first so the correct instance is selected.
+defaulting to `8983`) and leaves the index data in place. In a worktree,
+[activate its environment](#isolated-development-worktrees) first so the correct instance
+is selected. Existing setups using `oxo2-env.sh` can continue to source it.
 
 The backend warms and caches the global ontology listing in memory. Whenever the serving Solr
 index is replaced (a data release, rollback, or local dataload), restart every backend replica

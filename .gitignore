@@ -45,9 +45,10 @@ metals*
 
 skills-lock.json
 
-# Per-checkout dev-environment files (machine-local worktree index + direnv shim)
+# Per-checkout worktree index, optional direnv exports and shell activation scripts
 .worktree-index
 .envrc
+/.oxo2/
 
 # Working directory of the release workflow (.github/release/release.py)
 .release-output/
