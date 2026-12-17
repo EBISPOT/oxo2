@@ -17,7 +17,7 @@ POWERSHELL = shutil.which("pwsh") or shutil.which("powershell")
 PRINT_ENV = "import json, os; print(json.dumps(dict(os.environ)))"
 
 
-class WorktreeTest(unittest.TestCase):
+class WorktreeFixture(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -83,6 +83,8 @@ class WorktreeTest(unittest.TestCase):
             return result.stderr
         return dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
 
+
+class WorktreeTest(WorktreeFixture):
     def activated(self, checkout, command):
         return json.loads(
             subprocess.check_output(command, cwd=checkout, env=self.env, encoding="utf-8-sig")

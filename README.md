@@ -153,6 +153,55 @@ ports. A normal fetch needs read access to the configured remote. Only `--direnv
 direnv authorisation. PowerShell activation follows your local script policy. The helper
 does not install an agent profile, require administrator access or push changes.
 
+### Removing a worktree
+
+You can create a worktree, work in it and remove it in the **same conversation**. Start
+in the main checkout or its workspace. Once your changes are safe and the worktree's
+services have stopped, use `$oxo2-worktree-remove fix-download` in Codex or
+`/oxo2-worktree-remove fix-download` in Claude Code. Add `--dry-run` for a preview without
+leaving the worktree.
+
+The [removal skill](.agents/skills/oxo2-worktree-remove/SKILL.md) previews before cleanup.
+Codex normally keeps the chat in its starting directory and runs individual commands in
+the worktree. Claude Code can enter the worktree and return using `ExitWorktree` with
+`keep`. After returning, the skill verifies the target again and runs the removal helper
+from outside it. If the host cannot safely return, cleanup stops. Keep both skill
+directories together in a location that will survive removal.
+
+The Python helper lists registered worktrees when run without a name. With a name it
+defaults to a preview. On Windows, substitute `py -3` for `python3`.
+
+```bash
+python3 .agents/skills/oxo2-worktree-remove/scripts/remove_worktree.py
+python3 .agents/skills/oxo2-worktree-remove/scripts/remove_worktree.py fix-download --dry-run
+```
+
+Review the checkout, ignored files, local commits, state path and size. **Removal deletes
+the checkout, its local branch and its private state, including any Solr index.** If you
+previewed inside the target, return to the original checkout in your shell, repeat the
+preview there and use that checkout's helper. To proceed after review, run
+
+```bash
+python3 .agents/skills/oxo2-worktree-remove/scripts/remove_worktree.py fix-download --execute
+```
+
+- Repeat any custom `--workspace` or `--path` used at creation. Use `--repo` to select the clone.
+- Agents pass the absolute path of their live working directory as `--session-dir DIR`.
+  The helper also protects its own working directory and the script's location.
+- Use `--base` to select a different integration branch. The default is the locally cached
+  `origin/dev`, falling back to local `dev`. Refresh stale refs separately.
+- Use `--keep-branch` to preserve commits or `--keep-state` to retain data. Repeat these flags
+  on the execution command. Retained branches or state directories prevent reusing that name.
+
+Only execution requires leaving the target and its state. The helper checks Git registration,
+branch, assigned ports and environment paths again on execution. It refuses dirty, locked,
+detached or mismatched worktrees. It uses `git branch -d` and preserves the state if Git refuses
+removal. The worktree index becomes available when the checkout is removed.
+
+Preview needs local read access and permission to probe loopback ports. Execution also needs
+write access to the shared Git directory and permission to delete the selected checkout and
+state. Neither command fetches, deletes remote branches or requires direnv.
+
 ## Running OxO2 locally from the commandline. 
 ### Prerequisites 
 Ensure the following software is installed and available on the user path.

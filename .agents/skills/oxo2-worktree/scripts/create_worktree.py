@@ -6,61 +6,12 @@ import re
 import shutil
 import subprocess
 import sys
-import time
-from contextlib import contextmanager, nullcontext, suppress
+from contextlib import nullcontext, suppress
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # Keep --dry-run read-only even on first use.
 from environment import environment, free_index, write_environment
-
-
-def git(repo: Path, *args: str) -> str:
-    result = subprocess.run(
-        ["git", "-C", str(repo), *args], stdout=subprocess.PIPE, check=True, encoding="utf-8"
-    )
-    return result.stdout.rstrip("\n")
-
-
-def looks_like_oxo2(path: Path) -> bool:
-    return (path / "oxo-config-test.json").is_file() and (path / "oxo2-backend").is_dir()
-
-
-def discover(repo: Path | None) -> Path:
-    start = (repo or Path.cwd()).resolve(strict=True)
-    for parent in (start, *start.parents):
-        if (parent / ".git").exists() and looks_like_oxo2(parent):
-            return parent
-    if repo is None:
-        # Also support invocation from a workspace containing a single OxO2 clone.
-        matches = [
-            child
-            for child in start.iterdir()
-            if (child / ".git").exists() and looks_like_oxo2(child)
-        ]
-        if len(matches) == 1:
-            return matches[0].resolve()
-    raise ValueError("Cannot identify one OxO2 checkout. Specify --repo PATH.")
-
-
-def worktrees(repo: Path) -> list[Path]:
-    records = git(repo, "worktree", "list", "--porcelain", "-z").split("\0")
-    return [
-        Path(item.removeprefix("worktree ")) for item in records if item.startswith("worktree ")
-    ]
-
-
-def validate_name(repo: Path, name: str):
-    # A single component for Git, the checkout directory and the state directory on every OS.
-    if (
-        not name
-        or name.startswith("-")
-        or name.endswith((".", " "))
-        or name.upper() == "HEAD"
-        or re.search(r'[<>:"/\\|?*\x00-\x1f]', name)
-        or re.fullmatch(r"CON|PRN|AUX|NUL|(?:COM|LPT)[1-9¹²³]", name.split(".")[0], re.IGNORECASE)
-    ):
-        raise ValueError(f"Invalid portable worktree name: {name!r}")
-    git(repo, "check-ref-format", f"refs/heads/{name}")
+from worktree import allocation_lock, discover, git, registrations, validate_name
 
 
 def check_destinations(main: Path, checkouts: list[Path], name: str, checkout: Path, state: Path):
@@ -117,26 +68,6 @@ def base_ref(main: Path, base: str, offline: bool, dry_run: bool) -> str:
     return ref
 
 
-@contextmanager
-def allocation_lock(main: Path):
-    # Serialize Git registration and index assignment across all workspaces of this clone.
-    common = Path(git(main, "rev-parse", "--path-format=absolute", "--git-common-dir"))
-    lock = common / "oxo2-worktree.lock"
-    deadline = time.monotonic() + 30
-    while True:
-        try:
-            lock.mkdir()
-            break
-        except FileExistsError:
-            if time.monotonic() >= deadline:
-                raise ValueError(f"Timed out waiting for another provisioner: {lock}") from None
-            time.sleep(0.1)
-    try:
-        yield
-    finally:
-        lock.rmdir()
-
-
 def add_worktree(main: Path, name: str, ref: str, checkout: Path, state: Path):
     # Git can create the branch before discovering that a destination is unwritable.
     checkout.mkdir(parents=True)
@@ -162,7 +93,7 @@ def provision(args):
         os.environ["GIT_ALLOW_PROTOCOL"] = ""
     repo = discover(args.repo)
     validate_name(repo, args.name)
-    main = worktrees(repo)[0]
+    main = next(iter(registrations(repo)))
     workspace = (args.workspace or main.parent).resolve()
     destination = args.path or workspace / "worktrees" / args.name
     checkout = destination.parent.resolve() / destination.name
@@ -171,7 +102,7 @@ def provision(args):
         raise ValueError("--direnv requires direnv on PATH. Omit it for manual activation.")
 
     with nullcontext() if args.dry_run else allocation_lock(main):
-        checkouts = worktrees(main)
+        checkouts = list(registrations(main))
         check_destinations(main, checkouts, args.name, checkout, state)
         ref = base_ref(main, args.base, args.offline, args.dry_run)
         values = environment(checkout, state, free_index(checkouts))
@@ -189,6 +120,9 @@ def provision(args):
                 )
                 raise
 
+    # Keep the return location and original paths available across agent tool calls.
+    print(f"Starting directory: {Path.cwd().resolve()}\nSource checkout: {repo}")
+    print(f"Main checkout: {main}\nWorkspace: {workspace}")
     print(f"Branch: {args.name} (from {args.base})\nCheckout: {checkout}\nState: {state}")
     for key, value in values.items():
         print(f"{key}={value}")

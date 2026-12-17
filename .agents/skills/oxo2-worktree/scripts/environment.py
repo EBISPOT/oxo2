@@ -8,6 +8,9 @@ from pathlib import Path
 # PowerShell recognises typographic apostrophes as single-quote delimiters too.
 POWERSHELL_QUOTES = str.maketrans({quote: quote * 2 for quote in "'\u2018\u2019\u201a\u201b"})
 
+# Leave room for Solr's JMX port at +10000.
+MAX_INDEX = (65535 - 10000 - 20000 - 84) // 100
+
 DIRECTORIES = {
     "OXO2_DATA": "data",
     "OXO2_DATA_TEST": "test-data",
@@ -64,8 +67,7 @@ def free_index(checkouts: list[Path]) -> int:
             raise ValueError(f"Invalid worktree index in {path}")
         taken.add(int(value))
 
-    # Leave room for Solr's JMX port at +10000.
-    for index in range(1, (65535 - 10000 - 20000 - 84) // 100 + 1):
+    for index in range(1, MAX_INDEX + 1):
         if index not in taken and all(available(port) for port in ports(index).values()):
             return index
     raise ValueError("No free OxO2 port block found.")

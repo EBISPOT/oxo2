@@ -7,8 +7,10 @@ description: Create and enter a new OxO2 Git worktree with its own branch, ports
 
 Provision only. Leave builds, dataloads, services, pushes and removal to separate requests.
 
-1. Get the feature name from the request. Ask if missing. Use the exact name for the branch,
-   checkout directory and state directory. If it is invalid or taken, report the conflict.
+1. Get the feature name from the request. Ask if missing. Use the exact name for the branch
+   and state directory, and by default the checkout directory. If invalid or taken, report it.
+   Before switching directories, note the host session's working directory and the absolute
+   path to the sibling [removal skill](../oxo2-worktree-remove/SKILL.md) in this installation.
 2. Run the bundled [create_worktree.py](scripts/create_worktree.py) using Python 3.10+ and Git.
    Resolve the script relative to this skill. Run from the developer's checkout or workspace.
    Quote each user argument separately. From the repository root the command is
@@ -43,10 +45,21 @@ Provision only. Leave builds, dataloads, services, pushes and removal to separat
    `source .oxo2/activate.sh` in Bash, `. .\.oxo2\activate.ps1` in PowerShell, or
    `direnv exec . COMMAND` when enabled. Check the reported index, ports, state directories
    and test config. Load the environment again for later commands in fresh shells.
-6. Attach the registered checkout in Codex when available, or use Claude Code's
-   `EnterWorktree` with its path. Keep the caller's working directory unchanged until then.
-   If switching is unavailable or refused, give the checkout path and activation command.
-   Distinguish successful provisioning from successful attachment.
+6. Keep the original session available for cleanup. Remember the reported source checkout,
+   main checkout, workspace, base, absolute checkout and state paths in this conversation.
+   The helper's starting directory can differ from the session's directory. Use the original
+   removal skill later even if the new branch lacks it.
+
+   - **Codex:** Keep the chat rooted at the starting directory. Attach the registered
+     checkout when supported or required by the host. Verify the live chat directory after
+     attachment. Scope edits to the absolute checkout path and use the command's working
+     directory or `git -C` for work there. Avoid Git Handoff, which can move the branch.
+   - **Claude Code:** If both worktree tools are available, call `EnterWorktree` with
+     `path` set to the registered checkout. Remember whether entry succeeded so cleanup
+     can use `ExitWorktree` with `action: "keep"`. If either tool is unavailable or entry
+     fails, keep the session at its starting directory and scope commands to the checkout
+     as above.
 
 Report the branch, checkout, index, four ports, state directory and `OXO2_CONFIG` from the
-actual output. Mention any skipped integration. A preview does not reserve ports.
+actual output. Include the return directory and how the checkout is being used. Mention any
+skipped integration. A preview does not reserve ports.
