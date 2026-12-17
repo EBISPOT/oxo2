@@ -187,6 +187,7 @@ class RemoveWorktreeTest(WorktreeFixture):
     def test_claude_placeholders_only_suggest_a_read_only_retry(self):
         self.create("topic")
         (self.checkout / ".claude").mkdir()
+        # Keep the observed sandbox paths independent of the helper's recognition list.
         paths = [
             self.checkout / name
             for name in (
@@ -200,7 +201,19 @@ class RemoveWorktreeTest(WorktreeFixture):
                 ".zprofile",
                 ".zshrc",
                 ".idea",
+                ".vscode",
                 ".claude/agents",
+                ".claude/commands",
+                ".claude/hooks",
+                ".claude/launch.json",
+                ".claude/loop.md",
+                ".claude/output-styles",
+                ".claude/routines",
+                ".claude/scheduled_tasks.json",
+                ".claude/settings.json",
+                ".claude/settings.local.json",
+                ".claude/skills",
+                ".claude/workflows",
             )
         ]
         for path in paths:
@@ -210,8 +223,17 @@ class RemoveWorktreeTest(WorktreeFixture):
         preview = self.remove(*inside, cwd=self.checkout, fail=True)
         self.assertIn("Removal blocked", preview)
         self.assertIn("Possible Claude sandbox placeholders", preview)
-        self.assertIn("?? .claude/agents", preview)
+        self.assertIn("?? .claude/skills", preview)
+        self.assertIn("?? .claude/settings.local.json", preview)
         self.assertNotIn("--execute", preview)
+
+        # A developer's Git excludes may hide local settings but leave project settings visible.
+        with (self.repo / ".git/info/exclude").open("a", encoding="utf-8") as excludes:
+            excludes.write("\n/.claude/settings.local.json\n")
+        preview = self.remove(*inside, cwd=self.checkout, fail=True)
+        self.assertIn("!! .claude/settings.local.json", preview)
+        self.assertIn("?? .claude/settings.json", preview)
+        self.assertIn("Possible Claude sandbox placeholders", preview)
         self.assertNotIn(
             "Possible Claude sandbox placeholders", self.remove("topic", "--execute", fail=True)
         )
@@ -234,7 +256,13 @@ class RemoveWorktreeTest(WorktreeFixture):
         self.create("topic")
         (self.checkout / ".claude").mkdir()
         (self.checkout / ".bashrc").touch()
-        for name in ("some-arbitrary-change.txt", ".claude/notes.txt", ".gitconfig"):
+        for name in (
+            "some-arbitrary-change.txt",
+            ".claude/notes.txt",
+            ".claude/settings.json",
+            ".claude/settings.local.json",
+            ".gitconfig",
+        ):
             with self.subTest(name=name):
                 path = self.checkout / name
                 path.write_text("preserve")

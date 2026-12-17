@@ -36,6 +36,7 @@ CLAUDE_SANDBOX_PATHS = {
     ".claude/output-styles",
     ".claude/routines",
     ".claude/scheduled_tasks.json",
+    ".claude/settings.json",
     ".claude/settings.local.json",
     ".claude/skills",
     ".claude/workflows",
