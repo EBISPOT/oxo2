@@ -184,6 +184,71 @@ class RemoveWorktreeTest(WorktreeFixture):
         self.assertEqual(path.read_text(), "keep")
         self.assert_preserved()
 
+    def test_claude_placeholders_only_suggest_a_read_only_retry(self):
+        self.create("topic")
+        (self.checkout / ".claude").mkdir()
+        paths = [
+            self.checkout / name
+            for name in (
+                ".bash_profile",
+                ".bashrc",
+                ".gitconfig",
+                ".gitmodules",
+                ".mcp.json",
+                ".profile",
+                ".ripgreprc",
+                ".zprofile",
+                ".zshrc",
+                ".idea",
+                ".claude/agents",
+            )
+        ]
+        for path in paths:
+            path.touch()
+
+        inside = ("topic", "--session-dir", str(self.checkout), "--dry-run")
+        preview = self.remove(*inside, cwd=self.checkout, fail=True)
+        self.assertIn("Removal blocked", preview)
+        self.assertIn("Possible Claude sandbox placeholders", preview)
+        self.assertIn("?? .claude/agents", preview)
+        self.assertNotIn("--execute", preview)
+        self.assertNotIn(
+            "Possible Claude sandbox placeholders", self.remove("topic", "--execute", fail=True)
+        )
+        self.assert_preserved()
+        self.assertTrue(all(path.is_file() for path in paths))
+
+        # Simulate the sandbox tearing down its own placeholders between commands.
+        for path in paths:
+            path.unlink()
+        self.assertIn("Return", self.remove(*inside, cwd=self.checkout))
+        self.assertIn("Leave", self.remove("topic", "--execute", cwd=self.checkout, fail=True))
+        self.remove("topic", "--dry-run")
+        # Even one genuine empty file created after a clean preview must block execution.
+        paths[0].touch()
+        self.assertIn("?? .bash_profile", self.remove("topic", "--execute", fail=True))
+        self.assertTrue(paths[0].is_file())
+        self.assert_preserved()
+
+    def test_real_changes_alongside_placeholders_block_without_suggesting_a_retry(self):
+        self.create("topic")
+        (self.checkout / ".claude").mkdir()
+        (self.checkout / ".bashrc").touch()
+        for name in ("some-arbitrary-change.txt", ".claude/notes.txt", ".gitconfig"):
+            with self.subTest(name=name):
+                path = self.checkout / name
+                path.write_text("preserve")
+                result = self.remove("topic", "--dry-run", fail=True)
+                self.assertIn("?? " + name, result)
+                self.assertNotIn("Possible Claude sandbox placeholders", result)
+                self.remove("topic", "--execute", "--keep-branch", "--keep-state", fail=True)
+                self.assertEqual(path.read_text(), "preserve")
+                self.assert_preserved()
+                path.unlink()
+        self.git(self.checkout, "add", ".bashrc")
+        self.assertNotIn("Possible Claude sandbox placeholders", self.remove("topic", fail=True))
+        self.assert_preserved()
+
     def test_unmerged_commit_is_protected_even_if_tracking_a_pushed_topic(self):
         # Keep the session rooted in the workspace. Only work commands target the checkout.
         self.create("topic", cwd=self.workspace)
@@ -272,6 +337,10 @@ class RemoveWorktreeTest(WorktreeFixture):
             listener.bind(("127.0.0.1", int(values["SOLR_PORT"])))
             listener.listen()
             self.assertIn(values["SOLR_PORT"], self.remove("topic", "--execute", fail=True))
+            (self.checkout / ".bashrc").touch()
+            preview = self.remove("topic", "--dry-run", fail=True)
+            self.assertIn(values["SOLR_PORT"], preview)
+            self.assertNotIn("Possible Claude sandbox placeholders", preview)
         self.assert_preserved()
 
     @unittest.skipIf(os.name == "nt", "Symlink creation on Windows may require privileges")

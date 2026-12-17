@@ -33,9 +33,31 @@ Use the [removal helper](scripts/remove_worktree.py) with Python 3.10+ and Git. 
 
 5. Report the checkout, branch, index, state path and size, and any ignored files worth
    saving. State can contain a loaded Solr index. Show dirty files and unmerged commits.
-   Stop without switching sessions or directories on a preview-only request, failed check
-   or ambiguous target. Never force removal, change Git tracking or stop unrelated services.
-   If the developer changes the scope, preview again with the chosen options.
+   For a sandboxed Claude preview reporting `Possible Claude sandbox placeholders`, follow
+   the read-only check below. For any other failure or ambiguity, stop in place. Never
+   force removal, change Git tracking or stop unrelated services. If the developer
+   changes the scope, preview again with the chosen options. On a preview-only request,
+   stop after reporting the result without leaving the worktree.
+
+## Claude Code sandbox placeholders
+
+Only use this check when the **sandboxed preview** reports the placeholder message.
+The paths might be real work. Never ignore, delete, stash or stage them to pass the check.
+
+1. Stay in the live session directory. Show the suspect paths and ask the developer for
+   permission to repeat just the same `--dry-run` once outside Claude's sandbox. Explain
+   that the sandbox can temporarily create these entries while a command runs.
+2. If approved and the host permits it, use Claude's per-command permission mechanism.
+   Use the same trusted helper from the original installation, target, absolute paths,
+   live `--session-dir` and flags. Run only the preview. Never change sandbox settings,
+   exclusions or Git ignore rules. If unavailable or declined, stop with removal blocked.
+3. Compare both reports. Require the same target, branch, index and state, disappearance
+   of the suspect entries and a successful full preview. If any path persists, any check
+   fails or the result is uncertain, stop and report it. Do not retry in a loop.
+
+Permission for a preview never covers `--execute`. For a requested removal, continue
+only after a clean preview. Resume normal sandboxing for the return, fresh preview and
+execution. If execution is blocked, stop without bypassing the sandbox.
 
 ## Return in the same session
 

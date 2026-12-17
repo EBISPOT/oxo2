@@ -168,6 +168,12 @@ the worktree. Claude Code can enter the worktree and return using `ExitWorktree`
 from outside it. If the host cannot safely return, cleanup stops. Keep both skill
 directories together in a location that will survive removal.
 
+Claude's sandbox can temporarily show untracked files such as `.bashrc`, `.idea` or
+`.claude/agents`. If these are the only blocker, Claude can ask to repeat the same
+read-only preview once outside the sandbox. You can decline and leave the worktree
+untouched. Any files still present block removal. The retry never grants permission to
+remove files or change sandbox settings.
+
 The Python helper lists registered worktrees when run without a name. With a name it
 defaults to a preview. On Windows, substitute `py -3` for `python3`.
 

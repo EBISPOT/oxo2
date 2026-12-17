@@ -15,6 +15,46 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "oxo2-worktree" / "
 from environment import MAX_INDEX, available, ports
 from worktree import allocation_lock, discover, git, registrations, validate_name
 
+# Only used to explain a failed preview. Every untracked path still blocks removal.
+CLAUDE_SANDBOX_PATHS = {
+    ".bash_profile",
+    ".bashrc",
+    ".gitconfig",
+    ".gitmodules",
+    ".idea",
+    ".mcp.json",
+    ".profile",
+    ".ripgreprc",
+    ".vscode",
+    ".zprofile",
+    ".zshrc",
+    ".claude/agents",
+    ".claude/commands",
+    ".claude/hooks",
+    ".claude/launch.json",
+    ".claude/loop.md",
+    ".claude/output-styles",
+    ".claude/routines",
+    ".claude/scheduled_tasks.json",
+    ".claude/settings.local.json",
+    ".claude/skills",
+    ".claude/workflows",
+}
+
+
+def possible_claude_placeholders(checkout: Path, changes: list[str]) -> bool:
+    """Claude's sandbox can expose empty stubs or /dev/null mounts during a command."""
+    for entry in changes:
+        if not entry.startswith("?? ") or entry[3:] not in CLAUDE_SANDBOX_PATHS:
+            return False
+        info = (checkout / entry[3:]).lstat()
+        if stat.S_ISREG(info.st_mode) and info.st_size == 0:
+            continue
+        if stat.S_ISCHR(info.st_mode) and info.st_rdev == os.stat(os.devnull).st_rdev:
+            continue
+        return False
+    return bool(changes)
+
 
 def check_target(main: Path, checkout: Path, state: Path, name: str):
     trees = registrations(main)
@@ -159,24 +199,31 @@ def inspect(main: Path, checkout: Path, state: Path, index: int, args):
         checkout,
         "status",
         "--porcelain",
-        "--untracked-files=normal",
+        # Expand untracked directories in previews so .claude/ cannot hide real files.
+        "--untracked-files=normal" if args.execute else "--untracked-files=all",
         "--ignore-submodules=none",
         "--ignored=matching",
     )
-    blockers = []
     if status:
         print("Checkout files (!! marks ignored files that Git will also remove):")
         print(status)
-    if any(not line.startswith("!! ") for line in status.splitlines()):
-        blockers.append("Commit, stash or move the changes and untracked files first.")
-
-    blockers.extend(branch_checks(main, checkout, args))
+    changes = [line for line in status.splitlines() if not line.startswith("!! ")]
+    blockers = branch_checks(main, checkout, args)
 
     busy = [port for port in ports(index).values() if not available(port)]
     if busy:
         blockers.append(
             f"Ports unavailable: {busy}. Check for running services or retry after a recent shutdown."
         )
+    if changes:
+        if not args.execute and not blockers and possible_claude_placeholders(checkout, changes):
+            blockers.append(
+                "Possible Claude sandbox placeholders. If this preview was sandboxed, "
+                "request approval to repeat only --dry-run outside the sandbox. "
+                "Do not delete or ignore these files."
+            )
+        else:
+            blockers.append("Commit, stash or move the changes and untracked files first.")
     if blockers:
         raise ValueError("Removal blocked. " + " ".join(blockers))
 
