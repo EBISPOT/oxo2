@@ -29,6 +29,7 @@ import {ColumnSortPopover, type SortFieldDef} from "../../components/mapping/Col
 import {ColumnHeaderLabel} from "../../components/mapping/ColumnHelp";
 import {SortingContext} from "../../components/mapping/sortingContext";
 import {AssertedMappingReportDialog} from "../../components/mapping/AssertedMappingReportDialog";
+import {CompareTermsButton} from "../../components/mapping/CompareTermsButton";
 
 // Per-column filter inputs. Each `field` is a canonical Solr field name resolved by
 // the backend MappingEnum; the values feed the columnFilters list (AND-combined).
@@ -702,16 +703,19 @@ export function NormalResultsTable({ queries, mappingSetIds, subjectPrefixes = [
         enableRowActions: true,
         positionActionsColumn: 'last',
         renderRowActions: ({ row }) => (
-            <Tooltip title="View mapping details">
-                <IconButton
-                    size="small"
-                    component={MappingDetailsLink}
-                    to={`/mapping/${encodeURIComponent(row.original.mappingId)}`}
-                    state={{mapping: row.original}}
-                >
-                    <EyeIcon className="h-5 w-5" />
-                </IconButton>
-            </Tooltip>
+            <div className="flex flex-col items-start gap-1">
+                <CompareTermsButton mapping={row.original} compact />
+                <Tooltip title="View mapping details">
+                    <IconButton
+                        size="small"
+                        component={MappingDetailsLink}
+                        to={`/mapping/${encodeURIComponent(row.original.mappingId)}`}
+                        state={{mapping: row.original}}
+                    >
+                        <EyeIcon className="h-5 w-5" />
+                    </IconButton>
+                </Tooltip>
+            </div>
         ),
         displayColumnDefOptions: {
             'mrt-row-expand': {size: isSetDetail ? 60 : 40},

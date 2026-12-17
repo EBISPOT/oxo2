@@ -11,6 +11,42 @@ before(async () => {
 });
 after(async () => { await browser?.close(); });
 
+for (const sameOrigin of [true, false]) {
+    test(`embedded OxO omits DocBot and its assets (${sameOrigin ? 'same' : 'cross'} origin)`, async () => {
+        const page = await browser.newPage();
+        const requests = [];
+        const failures = [];
+        const parentUrl = sameOrigin ? `${base}/embedding-test` : 'http://embedder.localhost/';
+        try {
+            // The synthetic cross-origin host needs permission to load our localhost test server.
+            if (!sameOrigin) await page.context().grantPermissions(['local-network-access'], {origin: parentUrl});
+            page.on('pageerror', error => failures.push(error.message));
+            await page.route(`${sdkOrigin}/**`, route => {
+                requests.push(route.request().url());
+                return route.fulfill({body: ''});
+            });
+            await page.route('https://www.ebi.ac.uk/docbot/**', route => {
+                requests.push(route.request().url());
+                return route.abort();
+            });
+            await page.route(parentUrl, route => route.fulfill({
+                contentType: 'text/html', body: `<iframe title="Embedded OxO" src="${base}/about"></iframe>`,
+            }));
+            await page.goto(parentUrl);
+            const app = page.frameLocator('iframe[title="Embedded OxO"]');
+            await app.getByRole('navigation').getByRole('link', {name: 'Documentation', exact: true}).click();
+            const help = app.getByRole('link', {name: 'Ask Ontology Tools DocBot', exact: true});
+            await help.waitFor();
+            assert.equal(await help.getAttribute('target'), '_blank');
+            await app.getByRole('navigation').getByRole('link', {name: 'About', exact: true}).click();
+            await app.getByText('About OxO', {exact: true}).waitFor();
+            assert.equal(await app.locator('docbot-modal').count(), 0);
+            assert.deepEqual(requests, []);
+            assert.deepEqual(failures, []);
+        } finally { await page.close(); }
+    });
+}
+
 test('one DocBot instance preserves chat state across client-side navigation', async () => {
     const page = await browser.newPage();
     let sdkRequests = 0;

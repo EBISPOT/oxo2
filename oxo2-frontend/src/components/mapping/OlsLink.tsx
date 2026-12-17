@@ -1,18 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
 import olsLogo from '/public/logo.svg';
-import { fetchOlsTermUrl } from '../../util/olsUrl';
+import { useOlsTerm } from '../../util/useOlsTerm';
 
 /** Optional enhancement: unknown terms, pending lookups and OLS failures all leave the icon hidden. */
 export function OlsLink({ id, iri, large = false }: { id?: string; iri?: string; large?: boolean }) {
-    const { data: href } = useQuery({
-        queryKey: ['olsTerm', id, iri],
-        queryFn: ({signal}) => fetchOlsTermUrl(id, iri, signal),
-        enabled: !!(id || iri),
-        staleTime: 24 * 60 * 60_000,
-        gcTime: 30 * 60_000,
-        retry: false,
-        refetchOnWindowFocus: false,
-    });
+    const { data: href } = useOlsTerm(id, iri);
     if (!href) return null;
     return (
         <a

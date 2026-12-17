@@ -10,6 +10,7 @@ import InferredMappings from "./InferredMappings.tsx";
 import InferredMappingGraph from "../../components/mapping/InferredMappingGraph.tsx";
 import {SupportingMappings} from "../../components/mapping/SupportingMappings";
 import {ReportIncorrectMapping} from "../../components/mapping/ReportIncorrectMapping";
+import {CompareTermsButton} from "../../components/mapping/CompareTermsButton";
 
 const hasValue = (value?: string | number | string[] | Record<string, string> | InferredMapping | InferredMapping[]): boolean => {
     if (value == null) return false;
@@ -101,7 +102,10 @@ function MappingDetails({ mapping }: { mapping: Mapping }) {
 
 
             <section aria-labelledby="mapping-summary-heading">
-                <h2 id="mapping-summary-heading" className="section-heading">Mapping</h2>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 id="mapping-summary-heading" className="section-heading">Mapping</h2>
+                    <CompareTermsButton mapping={mapping} />
+                </div>
                 <div className="p-4">
                     <MappingItem
                         mapping={mapping}
