@@ -253,7 +253,9 @@ class WorktreeTest(WorktreeFixture):
         self.create("nested", "--path", str(self.workspace / "worktree-state/nested"), fail=True)
         blocked = self.workspace / "file"
         blocked.write_text("keep")
-        self.create("nested", "--workspace", str(blocked), fail=True)
+        error = self.create("nested", "--workspace", str(blocked), fail=True)
+        self.assertIn(f"Expected a directory at {blocked}", error)
+        self.assertNotIn("sandbox", error)
         self.assertEqual(blocked.read_text(), "keep")
         self.assertEqual(self.git(self.repo, "branch", "--list", "nested"), "")
 
@@ -320,12 +322,24 @@ class WorktreeTest(WorktreeFixture):
         "Requires Unix user permissions",
     )
     def test_permission_failure_does_not_overwrite_anything(self):
+        self.create("source")
+        source = self.workspace / "worktrees/source"
         restricted = self.workspace / "restricted"
         restricted.mkdir(mode=0o500)
         self.addCleanup(restricted.chmod, 0o700)
-        self.create("blocked", "--workspace", str(restricted), fail=True)
-        self.assertEqual(list(restricted.iterdir()), [])
-        self.assertEqual(self.git(self.repo, "branch", "--list", "blocked"), "")
+        args = ("blocked", "--workspace", str(restricted), "--offline")
+        for options in [("--dry-run",), ()]:
+            error = self.create(*args, *options, cwd=source, fail=True)
+            self.assertIn(f"Check write access to {restricted}", error)
+            self.assertIn("sandbox", error)
+            self.assertEqual(list(restricted.iterdir()), [])
+            self.assertEqual(self.git(self.repo, "branch", "--list", "blocked"), "")
+            self.assertNotIn("[blocked]", self.git(self.repo, "worktree", "list"))
+
+        restricted.chmod(0o700)
+        self.create(*args, cwd=source)
+        self.assertEqual(self.git(source, "branch", "--show-current"), "source")
+        self.assertTrue((restricted / "worktrees/blocked/.worktree-index").is_file())
 
 
 if __name__ == "__main__":

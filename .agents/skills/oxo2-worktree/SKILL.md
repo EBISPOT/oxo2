@@ -32,10 +32,11 @@ Provision only. Leave builds, dataloads, services, pushes and removal to separat
    | `--direnv` | The developer opted into creating and authorising a generated `.envrc`. |
    | `--dry-run` | Preview paths and available ports. Stop after reporting the preview. |
 
-3. Let the helper fetch, add the linked worktree and assign its environment. Respect the
-   developer's sandbox and workspace instructions. Request only missing access for the
-   operation. Never force an existing checkout, silently fall back to a stale ref or delete
-   partial work. On failure, report what was created and the specific error.
+3. Run the helper with the session's normal permissions. When sandboxed, explain that
+   creation may need writes outside the current checkout. If a write is denied, follow
+   [Sandbox write failures](#sandbox-write-failures) below. Never force an existing
+   checkout, silently fall back to a stale ref or delete partial work. On failure,
+   report what was created and the specific error.
 4. Use the reported checkout path. Preserve existing project instructions and settings.
    Only use a developer's shared settings helper when their trusted local instructions call
    for it and the checkout is within its supported workspace. Skip personal configuration
@@ -63,3 +64,25 @@ Provision only. Leave builds, dataloads, services, pushes and removal to separat
 Report the branch, checkout, index, four ports, state directory and `OXO2_CONFIG` from the
 actual output. Include the return directory and how the checkout is being used. Mention any
 skipped integration. A preview does not reserve ports.
+
+## Sandbox write failures
+
+From a linked checkout, the new `worktrees/NAME` and `worktree-state/NAME` can both be
+outside the writable directory. Account for `--workspace` and `--path`. Creation also
+writes to the shared Git directory, including the allocation lock, refs and `worktrees/`.
+Locate it with `git -C SOURCE rev-parse --path-format=absolute --git-common-dir`.
+Even `--dry-run` checks destination permissions without creating anything.
+
+1. For `Cannot create`, `Permission denied` or `Read-only file system`, identify the
+   affected path. Check for an invalid parent or ordinary filesystem permission
+   problems before attributing the error to the sandbox.
+2. Check `git -C SOURCE worktree list --porcelain`, `git -C SOURCE branch --list NAME`
+   and both destination paths. If any part of the requested worktree exists or the
+   result is uncertain, stop and report it. Git can create the branch before
+   registration fails.
+3. If the sandbox blocked the write and nothing was created, explain which paths
+   need access. Request only the missing permission for a single retry. In
+   Claude Code this can mean running just the trusted helper outside the sandbox.
+   Only if approved, repeat the same command from the same directory with all original
+   arguments, including `--dry-run` when supplied. Stop if denied, unavailable or
+   unsuccessful. Never change sandbox settings or directory permissions.

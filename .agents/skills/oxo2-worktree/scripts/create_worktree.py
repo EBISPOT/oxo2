@@ -23,8 +23,14 @@ def check_destinations(main: Path, checkouts: list[Path], name: str, checkout: P
         if any(path.is_relative_to(tree) or tree.is_relative_to(path) for tree in checkouts):
             raise ValueError(f"Destination overlaps a registered worktree: {path}")
         parent = next((directory for directory in path.parents if directory.exists()), None)
-        if parent is None or not parent.is_dir() or not os.access(parent, os.W_OK | os.X_OK):
-            raise ValueError(f"Cannot create {path}. Check the parent directory and permissions.")
+        if parent is None or not parent.is_dir():
+            raise ValueError(
+                f"Cannot create {path}. Expected a directory at {parent or path.parent}."
+            )
+        if not os.access(parent, os.W_OK | os.X_OK):
+            raise ValueError(
+                f"Cannot create {path}. Check write access to {parent} and any sandbox restrictions."
+            )
     if checkout.is_relative_to(state) or state.is_relative_to(checkout):
         raise ValueError("Checkout and state paths must be separate.")
 

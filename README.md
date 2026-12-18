@@ -153,6 +153,14 @@ ports. A normal fetch needs read access to the configured remote. Only `--direnv
 direnv authorisation. PowerShell activation follows your local script policy. The helper
 does not install an agent profile, require administrator access or push changes.
 
+When you start Claude Code in a linked checkout, its sandbox may block writes to
+`worktrees/NAME`, `worktree-state/NAME` or the main clone's `.git/worktrees/`. Even
+`--dry-run` checks whether the destination parents are writable. If Git already created
+the branch or the helper left a checkout or state directory, the skill stops and
+reports what remains. Otherwise, Claude can request permission to retry the blocked
+command once outside the sandbox. You can review [Claude's sandbox settings](https://code.claude.com/docs/en/sandbox-setup)
+with `/sandbox`. The skill leaves those settings unchanged.
+
 ### Removing a worktree
 
 You can create a worktree, work in it and remove it in the **same conversation**. Start
