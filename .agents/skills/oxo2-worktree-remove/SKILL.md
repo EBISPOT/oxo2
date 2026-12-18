@@ -20,7 +20,7 @@ Use the [removal helper](scripts/remove_worktree.py) with Python 3.10+ and Git. 
    query without a command-specific directory override. Always pass its absolute path
    as `--session-dir`, even when launching the helper elsewhere. If you cannot establish
    the live directory, stop before execution.
-4. Preview from the current session, including from inside the target. For example, with
+4. Start each preview with normal permissions, including from inside the target. With
    the original helper's absolute path and each argument quoted separately, run
 
    ```sh
@@ -33,31 +33,34 @@ Use the [removal helper](scripts/remove_worktree.py) with Python 3.10+ and Git. 
 
 5. Report the checkout, branch, index, state path and size, and any ignored files worth
    saving. State can contain a loaded Solr index. Show dirty files and unmerged commits.
-   For a sandboxed Claude preview reporting `Possible Claude sandbox placeholders`, follow
-   the read-only check below. For any other failure or ambiguity, stop in place. Never
+   If a sandboxed Claude preview reports `Possible Claude sandbox placeholders`, follow
+   the check below. For any other failure or ambiguity, stop in place. Never
    force removal, change Git tracking or stop unrelated services. If the developer
    changes the scope, preview again with the chosen options. On a preview-only request,
    stop after reporting the result without leaving the worktree.
 
 ## Claude Code sandbox placeholders
 
-Only use this check when the **sandboxed preview** reports the placeholder message.
-The paths might be real work. Never ignore, delete, stash or stage them to pass the check.
+Claude can keep the target writable after `ExitWorktree`, so placeholders can recur
+during the preview from the original directory. Treat the initial preview and the
+post-return preview separately. **Each** can have one retry with fresh approval, only
+when that sandboxed preview reports the placeholder message. Never ignore, delete,
+stash or stage suspect files.
 
-1. Stay in the live session directory. Show the suspect paths and ask the developer for
-   permission to repeat just the same `--dry-run` once outside Claude's sandbox. Explain
-   that the sandbox can temporarily create these entries while a command runs.
-2. If approved and the host permits it, use Claude's per-command permission mechanism.
-   Use the same trusted helper from the original installation, target, absolute paths,
-   live `--session-dir` and flags. Run only the preview. Never change sandbox settings,
-   exclusions or Git ignore rules. If unavailable or declined, stop with removal blocked.
-3. Compare both reports. Require the same target, branch, index and state, disappearance
-   of the suspect entries and a successful full preview. If any path persists, any check
-   fails or the result is uncertain, stop and report it. Do not retry in a loop.
+1. Stay in the current session directory. Show the suspect paths and ask to repeat
+   this exact `--dry-run` once outside Claude's sandbox. Approval covers that preview
+   alone. Never reuse a previous approval or combine preview and execution.
+2. Wait for sandboxed commands targeting the checkout to finish. With the developer's
+   approval and the host's per-command permission, repeat the preview using the same
+   trusted helper, absolute paths, live `--session-dir` and flags. Never change sandbox
+   settings, exclusions or Git ignore rules.
+3. Require a successful full preview, the same repository, checkout, branch, index,
+   state path and size, and disappearance of the suspect entries. If permission is
+   denied or unavailable, a path persists, a check fails or anything is uncertain,
+   stop and report it. Do not repeat a failed unsandboxed preview.
 
-Permission for a preview never covers `--execute`. For a requested removal, continue
-only after a clean preview. Resume normal sandboxing for the return, fresh preview and
-execution. If execution is blocked, stop without bypassing the sandbox.
+On a preview-only request, stop here. For a requested removal, continue in the same
+session. A clean preview inside the target never authorises execution.
 
 ## Return in the same session
 
@@ -79,20 +82,37 @@ target, stop and explain what must be left in place. Never delete the active dir
 
 ## Recheck and remove
 
-From outside both paths, use a fresh shell and an outside copy of the original helper.
-After a return, repeat the preview with the new live `--session-dir` and the same absolute
-paths and options. Verify the same repository, branch, checkout, index and state. Stop on
-any mismatch or new blocker. If the scope has changed, report it before proceeding.
+The session, command and trusted helper must all be outside the checkout and its
+state for the final preview. After returning, repeat it in a fresh shell with the new live
+`--session-dir` and the same absolute paths and options. If placeholders recur, apply
+the [Claude check](#claude-code-sandbox-placeholders) again with fresh permission.
+If already outside, use the preview just performed there. Verify the same repository,
+branch, checkout, index, state and retention flags. Stop on any mismatch or new blocker.
 
 In Codex, if this chat attached the target, use `list_attachments` and `remove_attachment`
 when available to unlink only the exact worktree path immediately before execution.
 Unlinking leaves the checkout on disk. Verify the live directory is still outside. If
 cleanup fails and the same checkout is still registered and intact, restore that link.
 
-Only for a requested removal, repeat the reviewed command with `--execute` in place of
-`--dry-run`. The helper rechecks the target and uses Git's safe worktree and local branch
-deletion before removing verified state, subject to the retention flags. Never run a
-separate recursive delete. On failure report what succeeded and what remains.
+Only for a requested removal, replace `--dry-run` with `--execute` in the final reviewed
+command. Keep all other arguments unchanged.
+
+Use normal permissions unless **Claude's final preview required the placeholder retry
+and passed outside the sandbox**. In that case a sandboxed command can recreate the
+same files. Follow these steps before execution.
+
+1. Show the exact command, checkout, branch, state path and size, and what will be
+   deleted or kept. Ask the developer for **separate, explicit approval** to run that
+   one `--execute` outside the sandbox. Neither the removal request nor preview approval
+   grants this permission.
+2. Only with that approval and the host's per-command permission, verify the live
+   directory is unchanged and run the trusted helper once outside the sandbox. Avoid
+   concurrent sandboxed commands targeting the checkout. Otherwise stop and leave
+   everything in place.
+
+The helper rechecks the target and uses Git's safe worktree and local branch deletion
+before removing verified state, subject to the retention flags. Never retry a failed
+`--execute`, force removal or run a separate recursive delete. Report any partial result.
 
 Report what was removed or kept, the remaining checkouts and state directories, and the
 session's current directory. Continue in that session without the removed worktree's

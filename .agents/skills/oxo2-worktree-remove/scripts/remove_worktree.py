@@ -220,8 +220,8 @@ def inspect(main: Path, checkout: Path, state: Path, index: int, args):
         if not args.execute and not blockers and possible_claude_placeholders(checkout, changes):
             blockers.append(
                 "Possible Claude sandbox placeholders. If this preview was sandboxed, "
-                "request approval to repeat only --dry-run outside the sandbox. "
-                "Do not delete or ignore these files."
+                "request fresh approval to repeat this --dry-run once outside the sandbox. "
+                "That approval covers this preview alone. Do not delete or ignore these files."
             )
         else:
             blockers.append("Commit, stash or move the changes and untracked files first.")

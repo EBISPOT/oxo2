@@ -252,6 +252,39 @@ class RemoveWorktreeTest(WorktreeFixture):
         self.assertTrue(paths[0].is_file())
         self.assert_preserved()
 
+    def test_claude_placeholders_can_recur_after_return_to_linked_checkout(self):
+        self.create("source")
+        origin = self.workspace / "worktrees/source"
+        self.create("topic", cwd=origin)
+        data = self.state / "data/index"
+        data.write_bytes(b"saved index")
+        (self.checkout / ".claude").mkdir()
+        placeholders = [self.checkout / p for p in (".mcp.json", ".claude/settings.json")]
+        options = ("topic", "--repo", str(origin), "--keep-state")
+
+        # Model the two sandboxed previews and their independently authorised clean repeats.
+        for session in (self.checkout, origin):
+            args = (*options, "--session-dir", str(session), "--dry-run")
+            for path in placeholders:
+                path.touch()
+            blocked = self.remove(*args, cwd=session, fail=True)
+            self.assertIn("Possible Claude sandbox placeholders", blocked)
+            self.assertIn("fresh approval", blocked)
+            self.assertNotIn("--execute", blocked)
+            self.assert_preserved()
+            for path in placeholders:
+                path.unlink()  # Simulate sandbox teardown, never done by the helper.
+            clean = self.remove(*args, cwd=session)
+            self.assertIn("State: keep", clean)
+            self.assertEqual("Return" in clean, session == self.checkout)
+            self.assert_preserved()
+
+        self.remove(*options, "--session-dir", str(origin), "--execute", cwd=origin)
+        self.assertFalse(self.checkout.exists())
+        self.assertEqual(self.git(origin, "branch", "--list", "topic"), "")
+        self.assertEqual(self.git(origin, "branch", "--show-current"), "source")
+        self.assertEqual(data.read_bytes(), b"saved index")
+
     def test_real_changes_alongside_placeholders_block_without_suggesting_a_retry(self):
         self.create("topic")
         (self.checkout / ".claude").mkdir()

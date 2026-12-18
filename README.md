@@ -177,10 +177,13 @@ from outside it. If the host cannot safely return, cleanup stops. Keep both skil
 directories together in a location that will survive removal.
 
 Claude's sandbox can temporarily show untracked files such as `.bashrc`, `.idea` or
-`.claude/agents`. If these are the only blocker, Claude can ask to repeat the same
-read-only preview once outside the sandbox. You can decline and leave the worktree
-untouched. Any files still present block removal. The retry never grants permission to
-remove files or change sandbox settings.
+`.claude/agents`, even after Claude returns to the original directory. If these are
+the only blocker, Claude can ask to repeat each affected preview once outside the
+sandbox. Each retry needs fresh permission. If the final preview after leaving the
+worktree requires this retry and passes, Claude can ask **separately** to run the
+exact removal command once outside the sandbox in the same conversation. Review the
+checkout, branch and state size before approving. You can decline at any point.
+Preview permission never covers deletion. All removal checks still run.
 
 The Python helper lists registered worktrees when run without a name. With a name it
 defaults to a preview. On Windows, substitute `py -3` for `python3`.
